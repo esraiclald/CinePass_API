@@ -43,6 +43,19 @@ namespace CinePass_API.Controllers
             return Ok(genres);
         }
 
+        [HttpGet("GetTop2GenresByMovie/{id}")]
+        public IActionResult GetTop2GenresByMovie(int id)
+        {
+            var genres = _context.MovieGenre.Where(mg => mg.movieID == id)
+                            .Include(mg => mg.Genre).Include(mg => mg.Movie)
+                            .Select(mg => new
+                            {
+                                MovieTitle = mg.Movie.title,
+                                GenreName = mg.Genre.name
+                            }).Take(2).ToList();
+            return Ok(genres);
+        }
+
         [HttpGet("GetMoviesByGenreId/{id}")]
         public async Task<IActionResult> GetMoviesByGenreId(int id)
         {

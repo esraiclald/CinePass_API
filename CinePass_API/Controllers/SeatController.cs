@@ -100,5 +100,21 @@ namespace CinePass_API.Controllers
             return Ok(seats);
         }
 
+        [HttpGet("GetAllSeatsByShowtimeId/{showtimeID}")]
+        public async Task<IActionResult> GetAllSeatsByShowtimeId(int showtimeID)
+        {
+            var showtime = await _context.Showtimes.Include(s => s.Hall).FirstOrDefaultAsync(st => st.showtimeID == showtimeID);
+            if (showtime == null) return NotFound("Showtime not found");
+            var hallID = showtime.hall_ID1;
+            var seats = await _context.Seats.Include(s => s.Hall).Include(s => s.Tickets).Select(s => new
+            {
+                s.seatID,
+                s.hall_ID1,
+                s.row,
+                IsBooked = s.Tickets.Any(t => t.showtimeID == showtimeID)
+            }).ToListAsync();
+
+            return Ok(seats);
+        }
     }
 }

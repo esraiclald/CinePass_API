@@ -18,6 +18,17 @@ namespace CinePass_API.Controllers
             return Ok(showtimes);
         }
 
+        [HttpGet("GetShowtimeById/{id}")]
+        public async Task<IActionResult> GetShowtimeById(int id)
+        {
+            var showtime = await _context.Showtimes.FindAsync(id);
+            if (showtime == null)
+            {
+                return NotFound("Showtime not found.");
+            }
+            return Ok(showtime);
+        }
+
         [HttpGet("GetShowtimeByMovieId/{id}")]
         public async Task<IActionResult> GetShowtimeByMovieId(int id)
         {

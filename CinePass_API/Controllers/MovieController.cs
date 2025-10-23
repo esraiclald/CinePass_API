@@ -96,5 +96,12 @@ namespace CinePass_API.Controllers
             return NoContent();
         }
 
+        [HttpGet("GetMovieCount")]
+        public async Task<IActionResult> GetMovieCount()
+        {
+            var movieCount = await _context.Movies.CountAsync();
+            return Ok(movieCount);
+        }
+
     }
 }

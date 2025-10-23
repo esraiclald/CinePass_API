@@ -2,8 +2,9 @@
 using CinePass_API.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using IronBarCode;
-using Microsoft.AspNetCore.Authorization;
+using QRCoder;
+using System.Drawing;
+using System.Drawing.Imaging;
 
 namespace CinePass_API.Controllers
 {
@@ -19,9 +20,11 @@ namespace CinePass_API.Controllers
         }
 
         [HttpGet("GetTicketByuserGUID/{id}")]
-        public async Task<IActionResult> GetTicketByGUID(Guid id) 
+        public async Task<IActionResult> GetTicketByGUID(Guid id)
         {
-            var tickets = await _context.Tickets.Where(t => t.userGUID == id).ToListAsync();
+            var tickets = await _context.Tickets.Include(t =>t.Showtime).ThenInclude(s => s.Movie)
+                .Include(t => t.Seat).ThenInclude(s => s.Hall)
+                .Where(t => t.userGUID == id).ToListAsync();
             if (tickets.Count == 0)
             {
                 return NotFound("No tickets found for the given user ID.");
@@ -32,7 +35,7 @@ namespace CinePass_API.Controllers
         [HttpPost("PostTicket")]
         public async Task<IActionResult> PurchaseTicket([FromBody] PurchaseTicketRequest ticketRequest)
         {
-            if(ticketRequest == null || ticketRequest.seatIDs == null || ticketRequest.showtimeID == null)
+            if (ticketRequest == null || ticketRequest.seatIDs == null || ticketRequest.showtimeID == null)
             {
                 return BadRequest();
             }
@@ -46,11 +49,12 @@ namespace CinePass_API.Controllers
             if (doluKoltuklar.Any()) return BadRequest(); //doluysa hata gonderiliyor
 
             //?? ticket olusturulmasi lazim 
-            var order = new Orders {
-                        userGUID = ticketRequest.userGUID,
-                        showtimeID= ticketRequest.showtimeID,
-                        totalPrice = ticketRequest.seatIDs.Count * showtime.price,
-                        purchaseDate = DateTime.Now
+            var order = new Orders
+            {
+                userGUID = ticketRequest.userGUID,
+                showtimeID = ticketRequest.showtimeID,
+                totalPrice = ticketRequest.seatIDs.Count * showtime.price,
+                purchaseDate = DateTime.Now
             };
 
             await _context.Orders.AddAsync(order);
@@ -61,7 +65,7 @@ namespace CinePass_API.Controllers
             {
                 Directory.CreateDirectory(path);
             }
-            
+
             foreach (var seatId in ticketRequest.seatIDs)
             {
                 var seat = await _context.Seats.Include(s => s.Hall).FirstOrDefaultAsync(s => s.seatID == seatId);
@@ -75,17 +79,26 @@ namespace CinePass_API.Controllers
                                                 seat.Hall.name,
                                                 seatId,
                                                 seat.row);
-                var qrCode = QRCodeWriter.CreateQrCode(qrCodeText, 500, QRCodeWriter.QrErrorCorrectionLevel.Medium);
-                qrCode.SaveAsPng(filePath);
-               
 
-                var ticket = new Tickets { 
-                            userGUID = ticketRequest.userGUID,
-                            orderID  = order.orderID,
-                             seatID = seatId,
-                             QRCode = filePath,
-                             showtimeID = ticketRequest.showtimeID,
-                             purchaseDate =DateTime.Now
+                // QRCoder kullanımı
+                QRCodeGenerator qrGenerator = new QRCodeGenerator();
+                QRCodeData qrCodeData = qrGenerator.CreateQrCode(qrCodeText, QRCodeGenerator.ECCLevel.Q);
+                QRCoder.QRCode qrCode = new QRCoder.QRCode(qrCodeData);
+
+                using (Bitmap qrBitmap = qrCode.GetGraphic(20))  // 20: piksel yoğunluğu
+                {
+                    qrBitmap.Save(filePath, ImageFormat.Png);
+                }
+
+
+                var ticket = new Tickets
+                {
+                    userGUID = ticketRequest.userGUID,
+                    orderID = order.orderID,
+                    seatID = seatId,
+                    QRCode = filePath,
+                    showtimeID = ticketRequest.showtimeID,
+                    purchaseDate = DateTime.Now
                 };
 
                 await _context.Tickets.AddAsync(ticket);
@@ -95,7 +108,7 @@ namespace CinePass_API.Controllers
             return Ok();
         }
 
-        [HttpDelete ("DeleteTicketByTicketID/{id}")]
+        [HttpDelete("DeleteTicketByTicketID/{id}")]
         public async Task<IActionResult> DeleteTicketByTicketID(Guid id)
         {
             var ticket = await _context.Tickets.FindAsync(id);

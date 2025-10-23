@@ -36,20 +36,37 @@ namespace CinePass_API.Data
 
             modelBuilder.Entity<Roles>().HasMany(r => r.Users).
                 WithOne(u => u.role).HasForeignKey(u => u.roleID);
+
             modelBuilder.Entity<Seats>().HasOne(s => s.Hall).
                 WithMany(h => h.Seats).HasForeignKey(s => s.hall_ID1).HasPrincipalKey(h => h.hall_ID1);
+
             modelBuilder.Entity<Users>().HasOne(u => u.gender).
                WithMany(g => g.Users).HasForeignKey(u => u.genderID);
+
             modelBuilder.Entity<Movies>().HasMany(m =>m.MovieGenres).
                 WithOne(mg => mg.Movie).HasForeignKey(mg => mg.movieID);
+
             modelBuilder.Entity<Genres>().HasMany(g => g.MovieGenres).
                 WithOne(mg => mg.Genre).HasForeignKey(mg => mg.genreID);
+
             modelBuilder.Entity<Showtimes>().HasOne(s => s.Movie).
                 WithMany(m => m.Showtimes).HasForeignKey(s => s.movieID);
+
             modelBuilder.Entity<Showtimes>().HasOne(s => s.Hall).
                 WithMany(h => h.Showtimes).HasForeignKey(s => s.hall_ID1);
+
             modelBuilder.Entity<Users>().HasMany(u => u.Tickets).
                 WithOne(t => t.User).HasForeignKey(t => t.userGUID);
+            modelBuilder.Entity<Showtimes>().HasOne(s => s.Movie).WithMany(m => m.Showtimes)
+    .HasForeignKey(s => s.movieID)
+    .OnDelete(DeleteBehavior.Cascade);
+
+            foreach (var relationship in modelBuilder.Model.GetEntityTypes()
+        .SelectMany(e => e.GetForeignKeys()))
+            {
+                relationship.DeleteBehavior = DeleteBehavior.Cascade;
+            }
+
 
         }
     }
