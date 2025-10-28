@@ -1,5 +1,6 @@
 ﻿using CinePass_API.Data;
 using CinePass_API.Models;
+using CinePassAPI.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -26,12 +27,26 @@ namespace CinePass_API.Controllers
             return Ok(users);
         }
 
-        
+        [HttpGet("SearchUser")]
+        public async Task<ActionResult<IEnumerable<Users>>> SearchUserByEmail([FromQuery] string? search)
+        {
+            var query = _context.Users.AsQueryable();
+            search.ToLower();
+            if (string.IsNullOrWhiteSpace(search))
+            {
+                return BadRequest("Email parameter is required.");
+            }
+            query = query.Where(u =>
+                u.name.Contains(search) || u.email.Contains(search) || u.surname.Contains(search));
+            var users = await query.ToListAsync();
+            return Ok(users);
+        }
+
         [HttpGet("getUserByGUID/{guid}")]
         public async Task<IActionResult> GetUserById(Guid guid)
         {
             var user = await _context.Users
-                .Include(u => u.role)
+                .Include(u => u.role).Include(u =>u.gender)
                 .FirstOrDefaultAsync(u => u.userGUID == guid);
 
             if (user == null)
@@ -41,7 +56,7 @@ namespace CinePass_API.Controllers
         }
 
         [HttpPost("CheckIfUserExist")]
-        public async Task<IActionResult> CheckIfUserExist([FromBody] Users user)
+        public async Task<IActionResult> CheckIfUserExist([FromBody] CheckIfUserExistDTO user)
         {
             if(string.IsNullOrWhiteSpace(user.email) || string.IsNullOrWhiteSpace(user.phoneNumber))
             {
@@ -55,21 +70,31 @@ namespace CinePass_API.Controllers
         }
 
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] Users user)
+        public async Task<IActionResult> Register([FromBody] TempUser tempUser)
         {
-            if (user == null)
+            if (tempUser == null)
                 return BadRequest("Invalid user data.");
 
-            var email = user.email.ToLower();
+            var email = tempUser.email.ToLower();
             if (await _context.Users.AnyAsync(u => u.email == email))
             {
                 return Conflict("Email already in use.");
             }
 
-            user.userGUID = Guid.NewGuid();
-            user.roleID = 2; // default role
+            var user = new Users
+            {
+                userGUID = Guid.NewGuid(),
+                name = tempUser.name,
+                surname = tempUser.surname,
+                email = tempUser.email,
+                phoneNumber = tempUser.phoneNumber,
+                genderID = tempUser.genderId,
+                dateOfBirth = tempUser.dateOfBirth,
+                createdAt = DateOnly.FromDateTime(DateTime.Now),
+                roleID = 2 // default role
+            };
             var hasher = new PasswordHasher<Users>();
-            user.passwordHash = hasher.HashPassword(user, user.passwordHash);
+            user.passwordHash = hasher.HashPassword(user, tempUser.password);
 
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
@@ -93,7 +118,7 @@ namespace CinePass_API.Controllers
         }
 
         [HttpPut("updateUser/{guid}")]
-        public async Task<IActionResult> UpdateUser(Guid guid, [FromBody] Users updatedUser)
+        public async Task<IActionResult> UpdateUser(Guid guid, [FromBody] UpdateUserDTO updatedUser)
         {
             if (updatedUser == null || guid != updatedUser.userGUID)
                 return BadRequest("Invalid user data.");
@@ -106,6 +131,8 @@ namespace CinePass_API.Controllers
             existingUser.genderID = updatedUser.genderID;
             existingUser.phoneNumber = updatedUser.phoneNumber;
             existingUser.dateOfBirth = updatedUser.dateOfBirth;
+            existingUser.createdAt = existingUser.createdAt;
+            existingUser.roleID = updatedUser.roleID;
             await _context.SaveChangesAsync();
             return NoContent();
         }

@@ -72,6 +72,16 @@ namespace CinePass_API.Controllers
             return NoContent();
         }
 
+        [HttpGet("GetRowLetters")]
+        public async Task<IActionResult> GetRowLetters()
+        {
+            var rowLetters = await _context.Seats
+                .Select(s => s.row)
+                .Distinct()
+                .ToListAsync();
+            return Ok(rowLetters);
+        }
+
         [HttpGet("GetSeatsByHallId/{hallId}")]
         public async Task<IActionResult> GetSeatsByHallId(int hallId)
         {

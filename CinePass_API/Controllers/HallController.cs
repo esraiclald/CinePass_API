@@ -21,6 +21,16 @@ namespace CinePass_API.Controllers
             var halls = _context.Halls.ToList();
             return Ok(halls);
         }
+        [HttpGet("GetHallById/{id}")]
+        public IActionResult GetHallById(int id)
+        {
+            var hall = _context.Halls.Find(id);
+            if (hall == null)
+            {
+                return NotFound("Hall not found.");
+            }
+            return Ok(hall);
+        }
 
         [HttpPost("AddHall")]
         [Authorize(Roles = "Admin")]

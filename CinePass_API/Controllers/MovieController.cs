@@ -46,6 +46,20 @@ namespace CinePass_API.Controllers
             return Ok(newReleases);
         }
 
+        [HttpGet("SearchMovieByMovieName")]
+        public async Task<ActionResult<IEnumerable<Movies>>> SearchMovieByMovieName([FromQuery] string? search)
+        {
+            var query = _context.Movies.AsQueryable();
+            search = search.ToLower();
+            if (string.IsNullOrWhiteSpace(search))
+            {
+                return BadRequest("Movie name parameter is required.");
+            }
+            query = query.Where(m => m.title.Contains(search));
+            var movies = await query.ToListAsync();
+            return Ok(movies);
+        }
+
         [HttpPost("addMovie")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> AddMovie([FromBody] Movies movie)

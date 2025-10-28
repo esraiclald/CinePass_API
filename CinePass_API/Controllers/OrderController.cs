@@ -26,5 +26,20 @@ namespace CinePass_API.Controllers
             }
             return Ok(orders);
         }
+
+        [HttpGet("GetMonthlyRevenue")]
+        public async Task<IActionResult> GetMonthlyRevenue()
+        {
+            var monthlyRevenue = await _context.Orders
+                .GroupBy(o => new { o.purchaseDate.Year, o.purchaseDate.Month })
+                .Select(g => new
+                {
+                    Year = g.Key.Year,
+                    Month = g.Key.Month,
+                    TotalRevenue = g.Sum(o => o.totalPrice)
+                }). OrderBy(g => g.Year).ThenBy(g => g.Month)
+                .ToListAsync();
+            return Ok(monthlyRevenue);
+        }
     }
 }
